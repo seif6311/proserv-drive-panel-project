@@ -1,0 +1,19 @@
+ORGANIZATION_BLOCK "RackOrStationFailure"
+TITLE = "OB86 - PROFIBUS/PROFINET Station Failure Handler"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      Fault_ID     : Byte;
+      Event_Class  : Byte;
+      LADDR        : HW_IO;
+   END_VAR
+
+BEGIN
+   // Incoming station drop (Event_Class 16#39 = incoming fault)
+   // Latches Bus_Fault_OB86 -> OB1 immediately drops STW1.Bit2 (OFF3)
+   // across all 3 drives simultaneously.
+   IF #Event_Class = 16#39 THEN
+      "DB_LineData".Bus_Fault_OB86 := TRUE;
+      "DB_LineData".Line_Start     := FALSE;
+   END_IF;
+END_ORGANIZATION_BLOCK

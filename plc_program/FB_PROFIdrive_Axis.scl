@@ -1,0 +1,72 @@
+FUNCTION_BLOCK "FB_PROFIdrive_Axis"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// Standard Telegram 1 (PPO3) PROFIdrive axis controller
+// Supports live SINAMICS G120/S120 or virtual FB_DriveSim
+   VAR_INPUT
+      iEnable        : Bool;
+      iStartCmd      : Bool;
+      iQuickStop_NC  : Bool;   // FALSE = OFF3 Quick Stop!
+      iFaultReset    : Bool;
+      iSpeedPct      : Real;   // 0.0 .. 100.0 %
+      iBusFault      : Bool;   // From OB86 station failure
+      iZSW1          : Word;   // Status Word from drive
+      iActSpeedRaw   : Int;    // Actual speed (16384 = 100.0 %)
+   END_VAR
+
+   VAR_OUTPUT
+      qSTW1          : Word;   // Control Word to drive
+      qSetpointRaw   : Int;    // Speed reference (16384 = 100.0 %)
+      qReadyToRun    : Bool;
+      qRunning       : Bool;
+      qFault         : Bool;
+      qWarning       : Bool;
+      qActSpeedPct   : Real;
+   END_VAR
+
+   VAR
+      statDriveFlt   : Bool;
+   END_VAR
+
+   VAR_TEMP
+      tmpSTW1        : Word;
+      clampedPct     : Real;
+   END_VAR
+
+BEGIN
+   // 1. Decode Status Word ZSW1
+   #qReadyToRun  := #iZSW1.%X1;  // Bit 1: Ready to operate
+   #qRunning     := #iZSW1.%X2;  // Bit 2: Operation enabled
+   #statDriveFlt := #iZSW1.%X3;  // Bit 3: Fault active
+   #qWarning     := #iZSW1.%X7;  // Bit 7: Warning present
+   #qFault       := #statDriveFlt OR #iBusFault;
+
+   // 2. Scale actual speed (16384 raw = 100.0 %)
+   #qActSpeedPct := (INT_TO_REAL(#iActSpeedRaw) / 16384.0) * 100.0;
+
+   // 3. Build Control Word STW1 (Bit 10 = PLC Control ALWAYS 1!)
+   #tmpSTW1 := 16#047E; // Standby: Bits 1,2,3,4,5,6,10 = TRUE; Bit 0 = FALSE
+
+   IF NOT #iQuickStop_NC THEN
+      // Emergency / Wire-Break Quick Stop (OFF3): Clear Bit 2 & Bit 0
+      #tmpSTW1.%X2 := FALSE;
+      #tmpSTW1.%X0 := FALSE;
+   ELSIF #iEnable AND #iStartCmd AND NOT #qFault THEN
+      #tmpSTW1.%X0 := TRUE; // 16#047F -> RUN
+   END_IF;
+
+   // Fault acknowledge pulse on Bit 7
+   IF #iFaultReset THEN
+      #tmpSTW1.%X7 := TRUE;
+   END_IF;
+
+   #qSTW1 := #tmpSTW1;
+
+   // 4. Clamp & scale speed reference (0.0 .. 100.0 % -> 0 .. 16384)
+   #clampedPct := LIMIT(MN := 0.0, IN := #iSpeedPct, MX := 100.0);
+   IF #tmpSTW1.%X0 THEN
+      #qSetpointRaw := REAL_TO_INT((#clampedPct / 100.0) * 16384.0);
+   ELSE
+      #qSetpointRaw := 0;
+   END_IF;
+END_FUNCTION_BLOCK

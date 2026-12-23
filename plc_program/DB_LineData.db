@@ -1,0 +1,65 @@
+DATA_BLOCK "DB_LineData"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   STRUCT
+      // --- Global Line Commands & Mode ---
+      SimMode             : Bool := TRUE;    // TRUE = use FB_DriveSim (PLCSIM)
+      Line_Enable         : Bool := TRUE;
+      Line_Start          : Bool := FALSE;   // Set by HMI START LINE button
+      Line_Stop           : Bool := FALSE;   // Auto-cleared in OB1 after stopping
+      Fault_Reset         : Bool := FALSE;   // Set by HMI FAULT RESET button
+      WireBreak_NC        : Bool := TRUE;    // FALSE = Wire-break switch tripped (OFF3)
+      EStop_OK_NC         : Bool := TRUE;    // FALSE = E-Stop active (STO + OFF3)
+      Bus_Fault_OB86      : Bool := FALSE;   // Latched by OB86 station failure
+
+      // --- Setpoints & Ratios ---
+      Master_Speed_SP     : Real := 40.0;    // 0.0 .. 100.0 % (0..1500 RPM)
+      Feeder_Ratio        : Real := 1.05;    // 0.80 .. 1.20
+      Dancer_SP           : Real := 50.0;    // Target dancer position % (12 mA)
+
+      // --- Dancer 4-20 mA Sensor & PID ---
+      Dancer_Raw_Sim      : Int  := 13824;   // 0..27648 raw (13824 = 50.0 %)
+      Dancer_Pct          : Real := 50.0;    // Scaled 0.0 .. 100.0 %
+      Dancer_Fault        : Bool := FALSE;   // Open-circuit (< -691) or > 29376
+      PID_Trim_Pct        : Real := 0.0;     // PID_Compact output (-15.0 .. +15.0 %)
+
+      // --- Drive 1: Main Capstan (Master) ---
+      Drive1_STW1         : Word := 16#047E;
+      Drive1_ZSW1         : Word := 16#0002;
+      Drive1_RefRaw       : Int  := 0;
+      Drive1_ActRaw       : Int  := 0;
+      Drive1_ActPct       : Real := 0.0;
+      Drive1_Run          : Bool := FALSE;
+      Drive1_Flt          : Bool := FALSE;
+      Drive1_Warn         : Bool := FALSE;
+      Drive1_Ready        : Bool := FALSE;
+      Force_Drive1_Flt    : Bool := FALSE;
+
+      // --- Drive 2: Feeder (Ratio Follower) ---
+      Drive2_STW1         : Word := 16#047E;
+      Drive2_ZSW1         : Word := 16#0002;
+      Drive2_RefRaw       : Int  := 0;
+      Drive2_ActRaw       : Int  := 0;
+      Drive2_ActPct       : Real := 0.0;
+      Drive2_Run          : Bool := FALSE;
+      Drive2_Flt          : Bool := FALSE;
+      Drive2_Warn         : Bool := FALSE;
+      Drive2_Ready        : Bool := FALSE;
+      Force_Drive2_Flt    : Bool := FALSE;
+
+      // --- Drive 3: Take-Up Winder (Master + Dancer PID Trim) ---
+      Drive3_STW1         : Word := 16#047E;
+      Drive3_ZSW1         : Word := 16#0002;
+      Drive3_RefRaw       : Int  := 0;
+      Drive3_ActRaw       : Int  := 0;
+      Drive3_ActPct       : Real := 0.0;
+      Drive3_Run          : Bool := FALSE;
+      Drive3_Flt          : Bool := FALSE;
+      Drive3_Warn         : Bool := FALSE;
+      Drive3_Ready        : Bool := FALSE;
+      Force_Drive3_Flt    : Bool := FALSE;
+   END_STRUCT;
+
+BEGIN
+END_DATA_BLOCK

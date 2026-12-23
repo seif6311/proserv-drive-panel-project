@@ -1,0 +1,108 @@
+ORGANIZATION_BLOCK "Main"
+TITLE = "Main Program Sweep (Cycle)"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_TEMP
+      quickStopOK : Bool;
+      anyFault    : Bool;
+      d2RefPct    : Real;
+      d3RefPct    : Real;
+   END_VAR
+
+BEGIN
+   // ------------------------------------------------------------------
+   // 1. Auto-clear HMI STOP latch (prevents sticky-stop bug when
+   //    WinCC button fires SetBit without a matching ResetBit)
+   // ------------------------------------------------------------------
+   IF "DB_LineData".Line_Stop THEN
+      "DB_LineData".Line_Start := FALSE;
+      "DB_LineData".Line_Stop  := FALSE;
+   END_IF;
+
+   // Clear bus fault latch on fault reset
+   IF "DB_LineData".Fault_Reset THEN
+      "DB_LineData".Bus_Fault_OB86 := FALSE;
+   END_IF;
+
+   // ------------------------------------------------------------------
+   // 2. Global line trip / Quick Stop interlock (OFF3 across ALL 3 VFDs)
+   // ------------------------------------------------------------------
+   #anyFault := "DB_LineData".Drive1_Flt
+             OR "DB_LineData".Drive2_Flt
+             OR "DB_LineData".Drive3_Flt
+             OR "DB_LineData".Bus_Fault_OB86;
+
+   #quickStopOK := "DB_LineData".EStop_OK_NC
+               AND "DB_LineData".WireBreak_NC
+               AND NOT #anyFault;
+
+   IF NOT #quickStopOK THEN
+      "DB_LineData".Line_Start := FALSE;
+   END_IF;
+
+   // ------------------------------------------------------------------
+   // 3. Synchronized speed references
+   //    Drive 1: Master setpoint
+   //    Drive 2: Master * Ratio (clamped 0..100 %)
+   //    Drive 3: Master feedforward + PID_Compact dancer trim
+   // ------------------------------------------------------------------
+   #d2RefPct := LIMIT(MN := 0.0, IN := "DB_LineData".Master_Speed_SP * "DB_LineData".Feeder_Ratio, MX := 100.0);
+   #d3RefPct := LIMIT(MN := 0.0, IN := "DB_LineData".Master_Speed_SP + "DB_LineData".PID_Trim_Pct, MX := 100.0);
+
+   // ------------------------------------------------------------------
+   // 4. Call 3x reusable PROFIdrive axis blocks (unique Instance DBs)
+   // ------------------------------------------------------------------
+   "IDB_Axis_1"(
+      iEnable       := "DB_LineData".Line_Enable,
+      iStartCmd     := "DB_LineData".Line_Start,
+      iQuickStop_NC := #quickStopOK,
+      iFaultReset   := "DB_LineData".Fault_Reset,
+      iSpeedPct     := "DB_LineData".Master_Speed_SP,
+      iBusFault     := "DB_LineData".Bus_Fault_OB86,
+      iZSW1         := "DB_LineData".Drive1_ZSW1,
+      iActSpeedRaw  := "DB_LineData".Drive1_ActRaw,
+      qSTW1         => "DB_LineData".Drive1_STW1,
+      qSetpointRaw  => "DB_LineData".Drive1_RefRaw,
+      qReadyToRun   => "DB_LineData".Drive1_Ready,
+      qRunning      => "DB_LineData".Drive1_Run,
+      qFault        => "DB_LineData".Drive1_Flt,
+      qWarning      => "DB_LineData".Drive1_Warn,
+      qActSpeedPct  => "DB_LineData".Drive1_ActPct
+   );
+
+   "IDB_Axis_2"(
+      iEnable       := "DB_LineData".Line_Enable,
+      iStartCmd     := "DB_LineData".Line_Start,
+      iQuickStop_NC := #quickStopOK,
+      iFaultReset   := "DB_LineData".Fault_Reset,
+      iSpeedPct     := #d2RefPct,
+      iBusFault     := "DB_LineData".Bus_Fault_OB86,
+      iZSW1         := "DB_LineData".Drive2_ZSW1,
+      iActSpeedRaw  := "DB_LineData".Drive2_ActRaw,
+      qSTW1         => "DB_LineData".Drive2_STW1,
+      qSetpointRaw  => "DB_LineData".Drive2_RefRaw,
+      qReadyToRun   => "DB_LineData".Drive2_Ready,
+      qRunning      => "DB_LineData".Drive2_Run,
+      qFault        => "DB_LineData".Drive2_Flt,
+      qWarning      => "DB_LineData".Drive2_Warn,
+      qActSpeedPct  => "DB_LineData".Drive2_ActPct
+   );
+
+   "IDB_Axis_3"(
+      iEnable       := "DB_LineData".Line_Enable,
+      iStartCmd     := "DB_LineData".Line_Start,
+      iQuickStop_NC := #quickStopOK,
+      iFaultReset   := "DB_LineData".Fault_Reset,
+      iSpeedPct     := #d3RefPct,
+      iBusFault     := "DB_LineData".Bus_Fault_OB86,
+      iZSW1         := "DB_LineData".Drive3_ZSW1,
+      iActSpeedRaw  := "DB_LineData".Drive3_ActRaw,
+      qSTW1         => "DB_LineData".Drive3_STW1,
+      qSetpointRaw  => "DB_LineData".Drive3_RefRaw,
+      qReadyToRun   => "DB_LineData".Drive3_Ready,
+      qRunning      => "DB_LineData".Drive3_Run,
+      qFault        => "DB_LineData".Drive3_Flt,
+      qWarning      => "DB_LineData".Drive3_Warn,
+      qActSpeedPct  => "DB_LineData".Drive3_ActPct
+   );
+END_ORGANIZATION_BLOCK

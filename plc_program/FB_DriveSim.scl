@@ -1,0 +1,78 @@
+FUNCTION_BLOCK "FB_DriveSim"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// Virtual VFD simulator for PLCSIM testing without physical drives
+// Call cyclically inside OB30 (50 ms)
+   VAR_INPUT
+      iSTW1        : Word;
+      iSetpointRaw : Int;
+      iInjectFault : Bool;
+      iBusOffline  : Bool;
+   END_VAR
+
+   VAR_OUTPUT
+      qZSW1        : Word;
+      qActSpeedRaw : Int;
+   END_VAR
+
+   VAR
+      statFaultLatch : Bool := FALSE;
+      statSpeedReal  : Real := 0.0;
+   END_VAR
+
+   VAR_TEMP
+      tmpZSW1      : Word;
+      plcControl   : Bool;
+      cmdRun       : Bool;
+      cmdOff3OK    : Bool;
+      cmdReset     : Bool;
+      targetSpeed  : Real;
+      rampRate     : Real;
+   END_VAR
+
+BEGIN
+   #plcControl := #iSTW1.%X10;
+   #cmdRun     := #iSTW1.%X0;
+   #cmdOff3OK  := #iSTW1.%X2;
+   #cmdReset   := #iSTW1.%X7;
+
+   // Latch virtual fault until reset pulse clears it
+   IF #iInjectFault OR #iBusOffline THEN
+      #statFaultLatch := TRUE;
+   ELSIF #cmdReset THEN
+      #statFaultLatch := FALSE;
+   END_IF;
+
+   // Determine target speed & ramp rate (1st-order response per 50 ms scan)
+   IF #statFaultLatch THEN
+      #targetSpeed := 0.0;
+      #rampRate    := 0.35; // Fast trip stop
+   ELSIF NOT #cmdOff3OK THEN
+      #targetSpeed := 0.0;
+      #rampRate    := 0.45; // OFF3 Quick Stop ramp
+   ELSIF #plcControl AND #cmdRun THEN
+      #targetSpeed := INT_TO_REAL(#iSetpointRaw);
+      #rampRate    := 0.12; // Normal run ramp
+   ELSE
+      #targetSpeed := 0.0;
+      #rampRate    := 0.15; // Normal OFF1 ramp
+   END_IF;
+
+   #statSpeedReal := #statSpeedReal + (#targetSpeed - #statSpeedReal) * #rampRate;
+   IF ABS(#statSpeedReal) < 5.0 AND #targetSpeed = 0.0 THEN
+      #statSpeedReal := 0.0;
+   END_IF;
+   #qActSpeedRaw := REAL_TO_INT(#statSpeedReal);
+
+   // Build simulated Status Word ZSW1
+   #tmpZSW1 := 16#0000;
+   IF #iBusOffline THEN
+      #qZSW1 := 16#0008; // Fault active (offline)
+      RETURN;
+   END_IF;
+
+   #tmpZSW1.%X1 := NOT #statFaultLatch;                                  // Ready
+   #tmpZSW1.%X2 := #plcControl AND #cmdRun AND #cmdOff3OK AND NOT #statFaultLatch; // Running
+   #tmpZSW1.%X3 := #statFaultLatch;                                      // Fault
+   #qZSW1 := #tmpZSW1;
+END_FUNCTION_BLOCK

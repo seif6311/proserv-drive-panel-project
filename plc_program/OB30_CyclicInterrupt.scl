@@ -1,0 +1,69 @@
+ORGANIZATION_BLOCK "CyclicInterrupt"
+TITLE = "Cyclic Interrupt (50 ms Dancer PID & Drive Simulation)"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      Initial_Call : Bool;
+   END_VAR
+
+BEGIN
+   // 1. Scale 4-20 mA Dancer Arm sensor with wire-break check
+   "FC_Scale_Dancer"(
+      iRaw   := "DB_LineData".Dancer_Raw_Sim,
+      qPct   => "DB_LineData".Dancer_Pct,
+      qFault => "DB_LineData".Dancer_Fault
+   );
+
+   // 2. Dancer Tension PID_Compact (50 ms deterministic loop)
+   //    Configured in Technology Objects:
+   //      Input = Input (not Input_PER), Output = Output (not Output_PER)
+   //      Output limits: -15.0 .. +15.0 %
+   //      Kp = 0.6, Ti = 4.0 s, Td = 0.0 s
+   "PID_Compact_1"(
+      Setpoint     := "DB_LineData".Dancer_SP,
+      Input        := "DB_LineData".Dancer_Pct,
+      ManualEnable := "DB_LineData".Dancer_Fault OR NOT "DB_LineData".Drive1_Run,
+      ManualValue  := 0.0,
+      Output       => "DB_LineData".PID_Trim_Pct
+   );
+
+   // 3. Virtual dancer drift model (active only in SimMode with healthy sensor)
+   IF "DB_LineData".SimMode AND NOT "DB_LineData".Dancer_Fault AND "DB_LineData".Drive1_Run THEN
+      "DB_LineData".Dancer_Raw_Sim := LIMIT(
+         MN := 0,
+         IN := "DB_LineData".Dancer_Raw_Sim
+             + REAL_TO_INT(("DB_LineData".Drive3_ActPct - "DB_LineData".Drive1_ActPct) * 18.0),
+         MX := 27648
+      );
+   END_IF;
+
+   // 4. Virtual drive simulators for PLCSIM (unique Instance DBs)
+   IF "DB_LineData".SimMode THEN
+      "IDB_DriveSim_1"(
+         iSTW1        := "DB_LineData".Drive1_STW1,
+         iSetpointRaw := "DB_LineData".Drive1_RefRaw,
+         iInjectFault := "DB_LineData".Force_Drive1_Flt,
+         iBusOffline  := "DB_LineData".Bus_Fault_OB86,
+         qZSW1        => "DB_LineData".Drive1_ZSW1,
+         qActSpeedRaw => "DB_LineData".Drive1_ActRaw
+      );
+
+      "IDB_DriveSim_2"(
+         iSTW1        := "DB_LineData".Drive2_STW1,
+         iSetpointRaw := "DB_LineData".Drive2_RefRaw,
+         iInjectFault := "DB_LineData".Force_Drive2_Flt,
+         iBusOffline  := "DB_LineData".Bus_Fault_OB86,
+         qZSW1        => "DB_LineData".Drive2_ZSW1,
+         qActSpeedRaw => "DB_LineData".Drive2_ActRaw
+      );
+
+      "IDB_DriveSim_3"(
+         iSTW1        := "DB_LineData".Drive3_STW1,
+         iSetpointRaw := "DB_LineData".Drive3_RefRaw,
+         iInjectFault := "DB_LineData".Force_Drive3_Flt,
+         iBusOffline  := "DB_LineData".Bus_Fault_OB86,
+         qZSW1        => "DB_LineData".Drive3_ZSW1,
+         qActSpeedRaw => "DB_LineData".Drive3_ActRaw
+      );
+   END_IF;
+END_ORGANIZATION_BLOCK
