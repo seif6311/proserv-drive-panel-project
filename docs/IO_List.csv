@@ -1,0 +1,13 @@
+Slot,Module,PLC_Address,Tag_Name,IO_Type,Signal_Spec,Field_Device,Terminal,Fail_Safe_State,Notes
+2,DI 16x24VDC HF (6ES7 521-1BH00-0AB0),I 0.0,EStop_OK_NC,DI,24 VDC NC,Pilz PNOZ s4 (31-32 FB),-X1:1,0 = Tripped,Dual-channel E-Stop drops STO CH1/CH2 and OFF3
+2,DI 16x24VDC HF (6ES7 521-1BH00-0AB0),I 0.1,WireBreak_NC,DI,24 VDC NC,Dancer Wire-Break Limit Switch,-X1:2,0 = Tripped,Drops STW1.Bit2 (OFF3) on all 3 VFDs in 1 scan
+2,DI 16x24VDC HF (6ES7 521-1BH00-0AB0),I 0.2,Line_Start_PB,DI,24 VDC NO,Local Start Pushbutton,-X1:3,0 = Released,OR'd with HMI START LINE
+2,DI 16x24VDC HF (6ES7 521-1BH00-0AB0),I 0.3,Line_Stop_PB,DI,24 VDC NC,Local Stop Pushbutton,-X1:4,0 = Stop,Controlled OFF1 ramp stop
+2,DI 16x24VDC HF (6ES7 521-1BH00-0AB0),I 0.4,Fault_Reset_PB,DI,24 VDC NO,Local Reset Pushbutton,-X1:5,0 = Released,Sends STW1.Bit7 acknowledge pulse
+2,DI 16x24VDC HF (6ES7 521-1BH00-0AB0),I 0.5,PSU1_OK,DI,24 VDC NO,SITOP PSU8200 -G1 Contact,-X1:6,0 = Fault,Redundant PSU1 health monitoring
+2,DI 16x24VDC HF (6ES7 521-1BH00-0AB0),I 0.6,PSU2_OK,DI,24 VDC NO,SITOP PSU8200 -G2 Contact,-X1:7,0 = Fault,Redundant PSU2 health monitoring
+2,DI 16x24VDC HF (6ES7 521-1BH00-0AB0),I 0.7,Panel_Door_SW,DI,24 VDC NC,Cabinet Door Interlock,-X1:8,0 = Door Open,Maintenance warning alarm
+3,DQ 16x24VDC/0.5A (6ES7 522-1BH01-0AB0),Q 0.0,Lamp_Run_Green,DQ,24 VDC LED,Stack Light Green,-X2:1,0 = OFF,All 3 drives running
+3,DQ 16x24VDC/0.5A (6ES7 522-1BH01-0AB0),Q 0.1,Lamp_Fault_Red,DQ,24 VDC LED,Stack Light Red,-X2:2,0 = OFF,Active drive/sensor/bus fault
+3,DQ 16x24VDC/0.5A (6ES7 522-1BH01-0AB0),Q 0.2,Horn_Alarm,DQ,24 VDC Piezo,Cabinet Alarm Horn,-X2:3,0 = OFF,Audible alert on trip
+4,AI 8xU/I HS (6ES7 531-7KF00-0AB0),IW 64,LT_Dancer,AI,4-20 mA (0..27648),Dancer Arm Position Transmitter,-X4:1/2/SH,Manual 0.0% trim,Wire-break <-691 or >29376 trips Dancer_Fault

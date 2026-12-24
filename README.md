@@ -1,11 +1,19 @@
 # Synchronized 3-Drive Line — PROFIdrive, Dancer Tension PID & Panel CAD
 
+> **📄 Quick Executive View:** [**Download 1-Page PDF Case Study**](docs/Project_1_Case_Study_1Page.pdf) · [**System Architecture**](docs/diagrams/system_architecture.png) · [**4-Sheet Panel CAD PDF**](cad_drawings/3_Drive_Panel_Schematics.pdf)
+
 A complete industrial automation portfolio project built in **TIA Portal V20 + PLCSIM**, **SIMATIC WinCC Runtime Advanced**, and **IEC 60617 AutoCAD panel schematics** (`DWG` / `DXF` / `PDF`).
 
 It simulates a **3-Drive Continuous Winding / Extrusion Line**:
 - **Drive 1 — Main Capstan (Line Master):** Master speed reference (`0–100%` = `0..1500 RPM` = `0..16384` PROFIdrive).
 - **Drive 2 — Feeder (Ratio Follower):** Tracks `Master × Feeder_Ratio` (`0.80–1.20`).
 - **Drive 3 — Take-Up Winder (Follower + Dancer PID Trim):** Master feedforward + `PID_Compact` trim (`-15% .. +15%`) from a `4–20 mA` dancer arm position sensor (`LT_Dancer`, target `50.0%`).
+
+---
+
+## System Architecture
+
+![System Architecture — Synchronized 3-Drive PROFIdrive Line](docs/diagrams/system_architecture.png)
 
 ---
 
@@ -31,29 +39,26 @@ Full combined files: **[PDF (4 pages)](cad_drawings/3_Drive_Panel_Schematics.pdf
 
 ---
 
-## System Architecture
+## Engineering Documentation (`docs/`)
 
-```text
-[S7-1500 CPU 1515-2 PN] ── Standard Telegram 1 (STW1/ZSW1) ──► Drive 1: Master Capstan (Addr 10)
-     │  OB1:  Auto-clear Stop, OFF3 Interlock, 3× FB_PROFIdrive_Axis  ├──► Drive 2: Feeder Ratio (Addr 11)
-     │  OB30: 50 ms FC_Scale_Dancer + PID_Compact + 3× FB_DriveSim    └──► Drive 3: Take-Up + PID (Addr 12)
-     │  OB86: Bus/Station Failure → Synchronous OFF3 Quick Stop
-     ▼
-[WinCC Runtime Advanced HMI] (Addr 2: 01_Line_Overview + 02_Diagnostics)
-```
+| Document | Contents |
+| :--- | :--- |
+| [**1-Page PDF Case Study**](docs/Project_1_Case_Study_1Page.pdf) | Printable recruiter summary (architecture, HMI, highlights, 4-sheet CAD) |
+| [**I/O List (MD)**](docs/IO_List.md) · [**CSV**](docs/IO_List.csv) | Complete S7-1500 DI/DQ/AI allocation, terminals (`-X1/-X2/-X4`), fail-safe states |
+| [**PROFIdrive Telegram 1 Map**](docs/PROFIdrive_Telegram_Map.md) | Node addresses (`1, 2, 10, 11, 12`), `STW1`/`ZSW1` bit-level map, scaling |
+| [**Cause & Effect (C&E) Matrix**](docs/Cause_and_Effect_Matrix.md) | Fault/safety causes mapped to `STO`, `OFF3`, `PID_Compact` Manual hold, alarms |
+| [**FAT Checklist & Test Scenarios**](docs/FAT_Checklist_and_Test_Scenarios.md) | 8 verification scenarios covering normal sync, disturbances & injected faults |
+| [**Demo Script & CV Bullets**](docs/Demo_Script_and_CV_Bullets.md) | 3-minute screen-recording storyboard + ready-to-paste CV bullets |
+| [**4-Sheet CAD Notes**](docs/panel-layout/4-sheet-schematics.md) | Electrical panel schematic breakdown & regeneration guide |
 
 ---
 
-## Repository Contents
+## Exported PLC Code (`plc_program/`)
 
-| Folder / File | Description |
-| :--- | :--- |
-| [`plc_program/`](plc_program/) | TIA Portal V20 `.scl` & `.db` sources (`DB_LineData`, `FB_PROFIdrive_Axis`, `FB_DriveSim`, `FC_Scale_Dancer`, `OB1`, `OB30`, `OB86`) |
-| [`hmi/`](hmi/) | Running WinCC Runtime screenshot, screen summary & stacked status-circle guide (`Red > Green > Grey`) |
-| [`cad_drawings/`](cad_drawings/) | 4× ISO A3 IEC 60617 schematics (`.dxf`, `.dwg`, `.png`) + combined 4-page `.pdf` |
-| [`docs/panel-layout/4-sheet-schematics.md`](docs/panel-layout/4-sheet-schematics.md) | Sheet-by-sheet electrical design notes & component summary |
-| [`docs/FAT_Checklist_and_Test_Scenarios.md`](docs/FAT_Checklist_and_Test_Scenarios.md) | Factory Acceptance Test (FAT) protocol & `STW1/ZSW1` quick reference |
-| [`generate_schematics.py`](generate_schematics.py) | Editable Python (`ezdxf` + `matplotlib`) script to regenerate all 4 DXF/PDF/PNG sheets |
+All blocks are exported as readable, TIA Portal V20-importable **`.scl` / `.db`** sources so recruiters can review the logic directly in GitHub without opening a `.ap20` archive:
+
+- [`DB_LineData.db`](plc_program/DB_LineData.db) · [`FC_Scale_Dancer.scl`](plc_program/FC_Scale_Dancer.scl) · [`FB_PROFIdrive_Axis.scl`](plc_program/FB_PROFIdrive_Axis.scl) · [`FB_DriveSim.scl`](plc_program/FB_DriveSim.scl) · [`OB1_Main.scl`](plc_program/OB1_Main.scl) · [`OB30_CyclicInterrupt.scl`](plc_program/OB30_CyclicInterrupt.scl) · [`OB86_RackOrStationFailure.scl`](plc_program/OB86_RackOrStationFailure.scl)
+- Setup instructions: [`plc_program/README.md`](plc_program/README.md)
 
 ---
 
